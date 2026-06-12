@@ -1,0 +1,63 @@
+#!/usr/bin/env ruby
+# Continuity OS CLI — quiet, on-demand access to operational memory.
+#
+#   bin/continuity backfill                       run the idempotent backfill
+#   bin/continuity status                         store + ingestion health
+#   bin/continuity projects [slug]                project registry / detail
+#   bin/continuity decisions [--project SLUG]     decision ledger (ranked)
+#   bin/continuity open-loops [--project SLUG]    unresolved work
+#   bin/continuity doctrines [--project SLUG]     active doctrine
+#   bin/continuity preferences                    Chris's stable preferences
+#   bin/continuity reconstruct [--date D | --from A --to B | --week]
+#   bin/continuity preflight --project SLUG [--task "..."] [--files a,b] [--agent NAME]
+#   bin/continuity export-obsidian                write curated notes
+require_relative "../lib/continuity"
+
+def opt(flag)
+  index = ARGV.index(flag)
+  index && ARGV[index + 1]
+end
+
+def emit(data)
+  puts JSON.pretty_generate(data)
+end
+
+api = Continuity::API.new
+command = ARGV.shift
+
+case command
+when "backfill", "ingest"
+  run = api.backfill!
+  emit(run.slice("id", "status", "started_at", "finished_at", "counts", "steps"))
+when "status"
+  emit(api.status)
+when "projects"
+  slug = ARGV.find { |a| !a.start_with?("--") }
+  emit(slug ? api.project(slug) : api.projects.map { |p| p.slice("slug", "name", "status", "last_touched_at") })
+when "decisions"
+  emit(api.decisions(project: opt("--project"), status: opt("--status"))
+          .map { |d| d.slice("title", "project", "status", "confidence", "decision") })
+when "open-loops"
+  emit(api.open_loops(project: opt("--project"))
+          .map { |l| l.slice("title", "project", "status", "chris_input_required", "suggested_next_action") })
+when "doctrines"
+  emit(api.doctrines(project: opt("--project")).map { |d| d.slice("title", "status", "statement") })
+when "preferences"
+  emit(api.preferences.map { |p| p.slice("preference", "category", "scope") })
+when "reconstruct"
+  if ARGV.include?("--week")
+    emit(Continuity::Reconstruction.new(store: Continuity::Store.new).this_week)
+  else
+    emit(api.reconstruct(date: opt("--date"), from: opt("--from"), to: opt("--to")))
+  end
+when "preflight"
+  project = opt("--project") or abort("preflight requires --project SLUG")
+  emit(api.preflight(project: project, task: opt("--task"),
+                     files: (opt("--files") || "").split(","),
+                     agent: opt("--agent"), provider: opt("--provider")))
+when "export-obsidian"
+  written = api.export_obsidian!
+  emit({ "exported" => written.size, "path" => Continuity.obsidian_export_path })
+else
+  abort File.read(__FILE__)[%r{\A#!.*?\n((?:#.*\n)+)}, 1].gsub(/^# ?/, "")
+end
