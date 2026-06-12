@@ -195,15 +195,17 @@ the gap itself cannot be forgotten.
 ## Testing
 
 ```bash
-rspec --options /dev/null spec/continuity   # 65 examples, 0 failures
+bundle install
+bundle exec rspec          # full suite: lab + continuity, 78 examples
+bundle exec rspec spec/continuity   # continuity only, 65 examples
 ```
 
-`--options /dev/null` bypasses the lab's legacy `.rspec`/`spec_helper.rb`
-(`config.order = :default` is invalid under RSpec 3.13). Two pre-existing,
-unrelated conditions in this repo: the lab's `spec/turn_spec.rb` fails by
-design (`lib/turn.rb` is an empty student stub — tracked as an open loop), and
-the repo's bundler 2.0.1 is broken under Ruby 3.3 (`untaint` removed), so
-install rspec via `gem install rspec`.
+Three pre-existing repo issues were fixed alongside this work so the whole
+suite runs green: `lib/turn.rb` was an empty student stub (implemented,
+closing the open loop the backfill detected), `spec_helper.rb` used
+`config.order = :default` (removed in modern RSpec; now `:defined`), and
+`Gemfile.lock` pinned bundler 2.0.1, which is broken under Ruby 3.3
+(regenerated with a current bundler).
 
 ## What V1 supports vs. what's future work
 
