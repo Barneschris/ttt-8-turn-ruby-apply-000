@@ -1,5 +1,6 @@
 RSpec.configure do |config|
-  config.order = :default
+  # :default was removed from RSpec; :defined is the modern equivalent.
+  config.order = :defined
 end
 
 def run_file(file)
